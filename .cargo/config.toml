@@ -1,0 +1,6 @@
+# Statically link the MSVC CRT into the exe so it runs on machines without the
+# specific UCRT api-ms-win-crt-*.dll forwarders at their expected paths. The
+# upstream CI release does this implicitly via its runner environment; we
+# need it explicit for local builds.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

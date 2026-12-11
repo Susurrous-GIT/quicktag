@@ -1,8 +1,10 @@
+mod dump;
 mod gui;
 mod panic_handler;
 mod texture;
 mod util;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::Parser;
@@ -25,6 +27,22 @@ struct Args {
     /// Game version for the specified packages directory
     #[arg(short, value_enum)]
     version: Option<GameVersion>,
+
+    /// Optional subcommand. When omitted, the GUI launches (default behaviour).
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum Command {
+    /// Emit the scanned data as flat TSV files (grep-friendly, intended for AI /
+    /// vibecoding workflows). Reuses the existing tag cache; does not launch the
+    /// GUI. See the generated MANIFEST.md for the file set + example queries.
+    Dump {
+        /// Directory to write the TSV files into. Created if missing.
+        #[arg(long = "out")]
+        out: PathBuf,
+    },
 }
 
 fn main() -> eframe::Result<()> {
@@ -68,6 +86,17 @@ fn main() -> eframe::Result<()> {
     tiger_pkg::initialize_package_manager(&Arc::new(pm));
 
     quicktag_core::classes::initialize_reference_names();
+
+    // If a subcommand was requested, run it instead of the GUI. The dump path
+    // reuses the already-initialized package manager so the cache lookup
+    // resolves package ids / entries correctly.
+    if let Some(Command::Dump { out }) = &args.command {
+        if let Err(e) = dump::run(out) {
+            eprintln!("dump failed: {e:?}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
 
     let native_options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
